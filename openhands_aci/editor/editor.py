@@ -4,6 +4,7 @@ import shutil
 import tempfile
 from pathlib import Path
 from typing import Literal, get_args
+from ast_grep_py import SgRoot, Pattern
 
 from binaryornot.check import is_binary
 
@@ -198,21 +199,7 @@ class OHEditor:
 
         # Find all occurrences using regex
         # Escape special regex characters in old_str to match it literally
-        pattern = re.escape(old_str)
-        occurrences = [
-            (
-                file_content.count('\n', 0, match.start()) + 1,  # line number
-                match.group(),  # matched text
-                match.start(),  # start position
-            )
-            for match in re.finditer(pattern, file_content)
-        ]
-
-        if not occurrences:
-            # We found no occurrences, possibly because of extra white spaces at either the front or back of the string.
-            # Remove the white spaces and try again.
-            old_str = old_str.strip()
-            new_str = new_str.strip()
+        def find_all_occurrences(old_str: str, file_content: str) -> list[tuple[int, str, int]]:
             pattern = re.escape(old_str)
             occurrences = [
                 (
@@ -222,10 +209,22 @@ class OHEditor:
                 )
                 for match in re.finditer(pattern, file_content)
             ]
-            if not occurrences:
-                raise ToolError(
-                    f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}.'
-                )
+            
+            return occurrences
+        
+        occurrences = find_all_occurrences(old_str, file_content)
+
+        if not occurrences:
+            # We found no occurrences, possibly because of extra white spaces at either the front or back of the string.
+            # Remove the white spaces and try again.
+            old_str = old_str.strip()
+            new_str = new_str.strip()
+            occurrences = find_all_occurrences(old_str, file_content)
+
+        if not occurrences:
+            raise ToolError(
+                f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}.'
+            )
         if len(occurrences) > 1:
             line_numbers = sorted(set(line for line, _, _ in occurrences))
             raise ToolError(
