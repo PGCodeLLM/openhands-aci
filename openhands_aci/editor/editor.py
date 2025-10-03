@@ -279,6 +279,14 @@ class OHEditor:
             file_content[:idx] + new_str + file_content[idx + len(matched_text) :]
         )
 
+        if path.suffix == '.py':
+            try:
+                compile(new_file_content, str(path), 'exec')
+            except SyntaxError as e:
+                raise ToolError(
+                    f'No replacement was performed. Replacement would introduce a syntax error in {path}: {e.msg} at line {e.lineno}, column {e.offset}. Please review your replacement and try again.'
+                ) from None
+
         # Write the new content to the file
         self.write_file(path, new_file_content)
 
