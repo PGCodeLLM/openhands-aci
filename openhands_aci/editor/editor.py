@@ -1,10 +1,11 @@
+import json
 import os
 import re
 import shutil
 import tempfile
 from pathlib import Path
 from typing import Literal, get_args
-from ast_grep_py import SgRoot, Pattern
+from ast_grep_py import SgRoot
 
 from binaryornot.check import is_binary
 
@@ -41,6 +42,11 @@ Command = Literal[
     'undo_edit',
 ]
 
+import logging
+
+logger = logging.getLogger("openhands")
+
+logger.debug("RADIN's EDITOR")
 
 class OHEditor:
     """
@@ -212,14 +218,39 @@ class OHEditor:
             
             return occurrences
         
+        # Tracking the strategy for logging
+        strategy = "plain"
         occurrences = find_all_occurrences(old_str, file_content)
 
         if not occurrences:
             # We found no occurrences, possibly because of extra white spaces at either the front or back of the string.
             # Remove the white spaces and try again.
+            strategy = "strip"
             old_str = old_str.strip()
             new_str = new_str.strip()
             occurrences = find_all_occurrences(old_str, file_content)
+        
+        occurrences2 = None
+        if not occurrences:
+            # We found no occurrences, possibly because of multiple spaces or tabs in between words.
+            # Use AST-based search to find a match.
+            
+            # Adding 2 to disable ast based replacement for now
+            strategy = "ast"
+            occurrences2 = SgRoot(file_content, "python").root().find_all(pattern=old_str)
+            # TODO: make fix ready
+
+        if not occurrences and not occurrences2:
+            strategy = "none"
+        
+        json_log = json.dumps({
+            "path": str(path),
+            "old_str": old_str,
+            "new_str": new_str,
+            "strategy": strategy,
+            "file_content": file_content,
+        })
+        logger.debug(f"===EDITOR-STR-REPLACE-LOG-START===\n{json_log}\n===EDITOR-STR-REPLACE-LOG-END===")
 
         if not occurrences:
             raise ToolError(
