@@ -230,24 +230,26 @@ class OHEditor:
             new_str = new_str.strip()
             occurrences = find_all_occurrences(old_str, file_content)
         
-        occurrences2 = None
+        occurrences_ast = None
         if not occurrences:
             # We found no occurrences, possibly because of multiple spaces or tabs in between words.
             # Use AST-based search to find a match.
-            
-            # Adding 2 to disable ast based replacement for now
             strategy = "ast"
-            occurrences2 = SgRoot(file_content, "python").root().find_all(pattern=old_str)
-            occurrences = [
-                (
-                    node.range().start.line + 1,  # line number
-                    node.text(),  # matched text
-                    node.range().start.index,  # start position
-                )
-                for node in occurrences2
-            ]
+            try:
+                occurrences_ast = SgRoot(file_content, "python").root().find_all(pattern=old_str)
+                occurrences = [
+                    (
+                        node.range().start.line + 1,  # line number
+                        node.text(),  # matched text
+                        node.range().start.index,  # start position
+                    )
+                    for node in occurrences_ast
+                ]
+            except RuntimeError as e:
+                logger.debug(f"AST parsing failed with error: {e}")
+                # TODO: resolve these issues
 
-        if not occurrences and not occurrences2:  # TODO: keeping as occ2 for now - remove it later
+        if not occurrences and not occurrences_ast:  # TODO: keeping as occ_ast for now - remove it later
             strategy = "none"
         
         json_log = json.dumps({
