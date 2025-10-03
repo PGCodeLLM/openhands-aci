@@ -238,9 +238,16 @@ class OHEditor:
             # Adding 2 to disable ast based replacement for now
             strategy = "ast"
             occurrences2 = SgRoot(file_content, "python").root().find_all(pattern=old_str)
-            # TODO: make fix ready
+            occurrences = [
+                (
+                    node.range().start.line + 1,  # line number
+                    node.text(),  # matched text
+                    node.range().start.index,  # start position
+                )
+                for node in occurrences2
+            ]
 
-        if not occurrences and not occurrences2:
+        if not occurrences and not occurrences2:  # TODO: keeping as occ2 for now - remove it later
             strategy = "none"
         
         json_log = json.dumps({
