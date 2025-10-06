@@ -1,3 +1,4 @@
+import logging
 import json
 import os
 import re
@@ -42,11 +43,9 @@ Command = Literal[
     'undo_edit',
 ]
 
-import logging
 
-logger = logging.getLogger("openhands")
+logger = logging.getLogger("openhands-aci")
 
-logger.debug("RADIN's EDITOR")
 
 class OHEditor:
     """
@@ -215,9 +214,9 @@ class OHEditor:
                 )
                 for match in re.finditer(pattern, file_content)
             ]
-            
+
             return occurrences
-        
+
         # Tracking the strategy for logging
         strategy = "plain"
         occurrences = find_all_occurrences(old_str, file_content)
@@ -229,7 +228,7 @@ class OHEditor:
             old_str = old_str.strip()
             new_str = new_str.strip()
             occurrences = find_all_occurrences(old_str, file_content)
-        
+
         occurrences_ast = None
         if not occurrences:
             # We found no occurrences, possibly because of multiple spaces or tabs in between words.
@@ -251,7 +250,7 @@ class OHEditor:
 
         if not occurrences and not occurrences_ast:  # TODO: keeping as occ_ast for now - remove it later
             strategy = "none"
-        
+
         json_log = json.dumps({
             "path": str(path),
             "old_str": old_str,
@@ -276,7 +275,7 @@ class OHEditor:
 
         # Create new content by replacing just the matched text
         new_file_content = (
-            file_content[:idx] + new_str + file_content[idx + len(matched_text) :]
+            file_content[:idx] + new_str + file_content[idx + len(matched_text):]
         )
 
         if path.suffix == '.py':
