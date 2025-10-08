@@ -278,10 +278,13 @@ class OHEditor:
             file_content[:idx] + new_str + file_content[idx + len(matched_text):]
         )
 
+        syn_status_log_format = "===EDITOR-STR-REPLACE-SYNTAX-STATUS-START===\n{}\n===EDITOR-STR-REPLACE-SYNTAX-STATUS-END==="
         if path.suffix == '.py':
             try:
                 compile(new_file_content, str(path), 'exec')
+                logger.debug(syn_status_log_format.format(str(True)))
             except SyntaxError as e:
+                logger.debug(syn_status_log_format.format(str(False)))
                 raise ToolError(
                     f'No replacement was performed. Replacement would introduce a syntax error in {path}: {e.msg} at line {e.lineno}, column {e.offset}. Please review your replacement and try again.'
                 ) from None
