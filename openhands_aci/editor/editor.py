@@ -44,7 +44,7 @@ Command = Literal[
 ]
 
 
-logger = logging.getLogger("openhands-aci")
+logger = logging.getLogger("openhands")  # other loggers level is not set with DEBUG parameter
 
 
 class OHEditor:
