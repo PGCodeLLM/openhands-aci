@@ -282,9 +282,9 @@ class OHEditor:
         if path.suffix == '.py':
             try:
                 compile(new_file_content, str(path), 'exec')
-                logger.debug(syn_status_log_format.format(str(True)))
+                logger.debug(syn_status_log_format.format("valid"))
             except SyntaxError as e:
-                logger.debug(syn_status_log_format.format(str(False)))
+                logger.debug(syn_status_log_format.format("invalid"))
                 raise ToolError(
                     f'No replacement was performed. Replacement would introduce a syntax error in {path}: {e.msg} at line {e.lineno}, column {e.offset}. Please review your replacement and try again.'
                 ) from None
