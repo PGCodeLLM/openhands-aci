@@ -69,11 +69,9 @@ def did_you_mean(source_lines: List[str], search_lines: List[str], threshold: fl
     eq_blocks_idx = [idx for idx, op in enumerate(op_codes) if op.tag == 'equal']
 
     if len(eq_blocks_idx) == 0:
-        print("No common lines found.")
         return None
 
     if not (eq_blocks_idx[0] <= 1 and eq_blocks_idx[-1] >= len(op_codes) - 2):  # TODO: convert this into an assert?
-        print("no equal blocks in the first two or last two")
         return None
 
     output_range = None
@@ -94,9 +92,7 @@ def did_you_mean(source_lines: List[str], search_lines: List[str], threshold: fl
         landmark_range_a, landmark_range_b,
         lstrip=lstrip
     )
-    print(f"landmark range similarity: {landmark_range_ratio:.2f}")
     if landmark_range_ratio < threshold:
-        print(f"landmark range similarity {landmark_range_ratio:.2f} is below threshold {threshold:.2f}")
         return None
     output_range = Range(start=landmark_range_a.start, end=landmark_range_a.end)
 
@@ -110,9 +106,7 @@ def did_you_mean(source_lines: List[str], search_lines: List[str], threshold: fl
             merge_lines=True,
             lstrip=lstrip
         )
-        print(f"beginning range similarity: {edge_ratio_begin:.2f}")
         if edge_ratio_begin < edge_threshold:
-            print(f"beginning range similarity {edge_ratio_begin:.2f} is below edge threshold {edge_threshold:.2f}")
             return None
         # adjust the range start
         output_range = output_range._replace(start=range_a.start)
@@ -126,9 +120,7 @@ def did_you_mean(source_lines: List[str], search_lines: List[str], threshold: fl
             merge_lines=True,
             lstrip=lstrip
         )
-        print(f"end range similarity: {edge_ratio_end:.2f}")
         if edge_ratio_end < edge_threshold:
-            print(f"end range similarity {edge_ratio_end:.2f} is below edge threshold {edge_threshold:.2f}")
             return None
         # adjust the range end
         output_range = output_range._replace(end=range_a.end)
