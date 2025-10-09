@@ -12,6 +12,7 @@ from binaryornot.check import is_binary
 
 from openhands_aci.linter import DefaultLinter
 from openhands_aci.utils.shell import run_shell_cmd
+from openhands_aci.utils.dym import did_you_mean
 
 from .config import SNIPPET_CONTEXT_WINDOW
 from .encoding import EncodingManager, with_encoding
@@ -303,6 +304,28 @@ class OHEditor:
                 logger.debug(f"AST parsing failed with error: {e}")
                 # TODO: resolve these issues
 
+        if not occurrences:
+            # we try to find closest match using diff - DYM: Did You Mean this?
+            strategy = "dym"
+            source_lines = file_content.splitlines()
+            search_lines = old_str.splitlines()
+            result = did_you_mean(source_lines, search_lines, threshold=0.5, edge_threshold=0.5)
+            if result:
+                dym_log_format = "===EDITOR-STR-REPLACE-DYM-START===\n{}\n===EDITOR-STR-REPLACE-DYM-END==="
+                dym_range, ratios = result
+                match_candidate = "\n".join(source_lines[dym_range.start, dym_range.end])
+                if ratios[0] > 0.9 and (ratios[1] is None or ratios[1] > 0.9) and (ratios[2] is None or ratios[2] > 0.9):
+                    _, syntax_error = replace_and_check_syntax(file_content, match_candidate, new_str, file_content.find(match_candidate), path)
+                    if not syntax_error:
+                        occurrences = [(dym_range.start + 1, match_candidate, file_content.find(match_candidate))]
+                    else:
+                        logger.debug(dym_log_format.format("high ratio - syntax error"))
+                else:
+                    logger.debug(dym_log_format.format("low ratio"))
+                    raise ToolError(
+                        f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}. The closest match we found is the following snippet:\n```{match_candidate}```\nIf this is what you want to replace, call str_replace_editor again and provide the snippet verbatim.'
+                    )
+        
         if not occurrences:
             strategy = "none"
 
