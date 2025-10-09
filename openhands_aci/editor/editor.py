@@ -216,6 +216,20 @@ class OHEditor:
             ]
 
             return occurrences
+    
+        def replace_and_check_syntax(file_content, matched_text, new_str, idx, path):
+            new_file_content = (
+                file_content[:idx] + new_str + file_content[idx + len(matched_text) :]
+            )
+
+            syntax_error = None
+            if path.suffix == '.py':
+                try:
+                    compile(new_file_content, str(path), 'exec')
+                except SyntaxError as e:
+                    syntax_error = e
+            
+            return new_file_content, syntax_error
 
         # Tracking the strategy for logging
         strategy = "plain"
@@ -274,20 +288,15 @@ class OHEditor:
         replacement_line, matched_text, idx = occurrences[0]
 
         # Create new content by replacing just the matched text
-        new_file_content = (
-            file_content[:idx] + new_str + file_content[idx + len(matched_text):]
-        )
-
+        new_file_content, syntax_error = replace_and_check_syntax(file_content, matched_text, new_str, idx, path)
         syn_status_log_format = "===EDITOR-STR-REPLACE-SYNTAX-STATUS-START===\n{}\n===EDITOR-STR-REPLACE-SYNTAX-STATUS-END==="
-        if path.suffix == '.py':
-            try:
-                compile(new_file_content, str(path), 'exec')
-                logger.debug(syn_status_log_format.format("valid"))
-            except SyntaxError as e:
-                logger.debug(syn_status_log_format.format("invalid"))
-                raise ToolError(
-                    f'No replacement was performed. Replacement would introduce a syntax error in {path}: {e.msg} at line {e.lineno}, column {e.offset}. Please review your replacement and try again.'
-                ) from None
+        if not syntax_error:
+            logger.debug(syn_status_log_format.format("valid"))
+        else:
+            logger.debug(syn_status_log_format.format("invalid"))
+            raise ToolError(
+                f'No replacement was performed. Replacement would introduce a syntax error in {path}: {syntax_error.msg} at line {syntax_error.lineno}, column {syntax_error.offset}. Please review your replacement and try again.'
+            ) from None
 
         # Write the new content to the file
         self.write_file(path, new_file_content)
