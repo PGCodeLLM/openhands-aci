@@ -323,7 +323,7 @@ class OHEditor:
                 else:
                     logger.debug(dym_log_format.format("low ratio"))
                     raise ToolError(
-                        f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}. The closest match we found is the following snippet:\n```{match_candidate}```\nIf this is what you want to replace, call str_replace_editor again and provide the snippet verbatim.'
+                        f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}. The closest match we found is the following snippet:\n```\n{match_candidate}\n```\nIf this is what you want to replace, call str_replace_editor again and provide the snippet verbatim.'
                     )
         
         if not occurrences:
