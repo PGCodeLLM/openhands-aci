@@ -314,13 +314,15 @@ class OHEditor:
                 dym_log_format = "===EDITOR-STR-REPLACE-DYM-START===\n{}\n===EDITOR-STR-REPLACE-DYM-END==="
                 dym_range, ratios = result
                 match_candidate = "\n".join(source_lines[dym_range.start: dym_range.end])
+                low_ratio = True
                 if ratios[0] > 0.9 and (ratios[1] is None or ratios[1] > 0.9) and (ratios[2] is None or ratios[2] > 0.9):
                     _, syntax_error = replace_and_check_syntax(file_content, match_candidate, new_str, file_content.find(match_candidate), path)
                     if not syntax_error:
                         occurrences = [(dym_range.start + 1, match_candidate, file_content.find(match_candidate))]
+                        low_ratio = False
                     else:
                         logger.debug(dym_log_format.format("high ratio - syntax error"))
-                else:
+                if low_ratio:
                     logger.debug(dym_log_format.format("low ratio"))
                     raise ToolError(
                         f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}. The closest match we found is the following snippet:\n```\n{match_candidate}\n```\nIf this is what you want to replace, call str_replace_editor again and provide the snippet verbatim.'
