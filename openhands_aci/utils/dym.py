@@ -214,5 +214,8 @@ if __name__ == "__main__":
 
         if dym_range:
             print(get_str_w_line_number(source_lines[dym_range.start:dym_range.end], start_number=dym_range.start))
+        
+        match_candidate = "\n".join(source_lines[dym_range.start: dym_range.end])
+        print("match idx:", source_string.find(match_candidate))
     else:
         print("No DYM found.")

@@ -313,7 +313,7 @@ class OHEditor:
             if result:
                 dym_log_format = "===EDITOR-STR-REPLACE-DYM-START===\n{}\n===EDITOR-STR-REPLACE-DYM-END==="
                 dym_range, ratios = result
-                match_candidate = "\n".join(source_lines[dym_range.start, dym_range.end])
+                match_candidate = "\n".join(source_lines[dym_range.start: dym_range.end])
                 if ratios[0] > 0.9 and (ratios[1] is None or ratios[1] > 0.9) and (ratios[2] is None or ratios[2] > 0.9):
                     _, syntax_error = replace_and_check_syntax(file_content, match_candidate, new_str, file_content.find(match_candidate), path)
                     if not syntax_error:
