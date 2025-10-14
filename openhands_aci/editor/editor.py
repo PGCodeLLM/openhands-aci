@@ -27,6 +27,11 @@ from .prompts import (
 )
 from .results import CLIResult, maybe_truncate
 
+import ast
+import logging
+logging.basicConfig(level=logging.DEBUG)
+logger = logging.getLogger(__name__)
+
 Command = Literal[
     'view',
     'create',
@@ -272,6 +277,36 @@ class OHEditor:
         """
         View the contents of a file or a directory.
         """
+        
+        
+                
+        
+        if view_range:
+            logger.debug(f'the following view_range is passed with the view function--> type: {type(view_range)} | value: {view_range}')
+            
+            if isinstance(view_range, str):
+                # Fixing the string to be a list
+                view_range = ast.literal_eval(view_range)
+                logger.debug(f'view_range converted the following list: {view_range}')
+                if len(view_range) != 2 or not all(isinstance(i, int) for i in view_range):
+                    logger.debug('Despite the modification, the view_range is invalid')
+                else:
+                    logger.debug('After the modification, the input is corrected the EditorToolParameterInvalidError exception will not happen')
+                    
+                
+            elif isinstance(view_range, list):
+                logger.debug('The type of view_range is correctly provided as a list -- no modifications are needed')
+            
+                if len(view_range) != 2 or not all(isinstance(i, int) for i in view_range):
+                    logger.debug('The view_range was a list but invalid')
+                else:
+                    logger.debug('The view_range was list and it was valid')
+            
+            else:
+                logger.debug(f'view_range provided was {type(view_range)}\nThe type is invalid and cannot be fixed using the above fix')
+                
+        
+        
         if path.is_dir():
             if view_range:
                 raise EditorToolParameterInvalidError(
