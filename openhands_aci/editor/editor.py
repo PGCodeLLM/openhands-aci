@@ -308,7 +308,8 @@ class OHEditor:
             # we try to find closest match using diff - DYM: Did You Mean this?
             strategy = "dym"
             source_lines = file_content.splitlines()
-            search_lines = old_str.splitlines()
+            # stripping empty lines at the beginning and end to improve matching
+            search_lines = old_str.strip("\n").splitlines()
             result = did_you_mean(source_lines, search_lines, threshold=0.5, edge_threshold=0.5)
             if result:
                 dym_log_format = "===EDITOR-STR-REPLACE-DYM-START===\n{}\n===EDITOR-STR-REPLACE-DYM-END==="
