@@ -216,7 +216,27 @@ class OHEditor:
             ]
 
             return occurrences
-    
+        
+        def align_new_str(file_content, occurence, new_str):
+            def count_line_indent(line):
+                return len(line) - len(line.lstrip())
+            if occurence.range().end.line - occurence.range().start.line == 0:
+                return new_str
+            first_line = file_content.splitlines()[occurence.range().start.line]
+            first_line_indent = count_line_indent(first_line)
+
+            new_str_lines = new_str.splitlines()
+            other_lines_indent = count_line_indent(new_str_lines[1])
+            other_lines_shift = first_line_indent - other_lines_indent + (4 if new_str_lines[0][-1].rstrip() == ":" else 0)  # TODO: this can be a more accurate check
+
+            # shifting lines after the first line - shift value could be negative
+            if other_lines_shift >= 0:
+                aligned_new_str_lines = [new_str_lines[0]] + [(" " * other_lines_shift) + line for line in new_str_lines[1:]]
+            else:
+                # check not to remove non-whitespace chars
+                aligned_new_str_lines = [new_str_lines[0]] + [line[min(abs(other_lines_shift), count_line_indent(line)):] for line in new_str_lines[1:]]
+            return "\n".join(aligned_new_str_lines)
+
         def replace_and_check_syntax(file_content, matched_text, new_str, idx, path):
             new_file_content = (
                 file_content[:idx] + new_str + file_content[idx + len(matched_text) :]
@@ -243,14 +263,13 @@ class OHEditor:
             new_str = new_str.strip()
             occurrences = find_all_occurrences(old_str, file_content)
 
-        occurrences_ast = None
         if not occurrences:
             # We found no occurrences, possibly because of multiple spaces or tabs in between words.
             # Use AST-based search to find a match.
             strategy = "ast"
             try:
                 occurrences_ast = SgRoot(file_content, "python").root().find_all(pattern=old_str)
-                occurrences = [
+                candidate_occurrences = [
                     (
                         node.range().start.line + 1,  # line number
                         node.text(),  # matched text
@@ -258,11 +277,30 @@ class OHEditor:
                     )
                     for node in occurrences_ast
                 ]
+                if len(candidate_occurrences) == 1:
+                    replacement_line, matched_text, idx = candidate_occurrences[0]
+                    # check for syntax errors
+                    _, syntax_error = replace_and_check_syntax(file_content, matched_text, new_str, idx, path)
+                    if syntax_error:
+                        if path.suffix == '.py':
+                            try:
+                                # if any syntax error, try to align the new_str lines
+                                candidate_new_str = align_new_str(file_content, occurrences_ast[0], new_str)
+                                _, syntax_error = replace_and_check_syntax(file_content, matched_text, candidate_new_str, idx, path)
+                                if not syntax_error:
+                                    occurrences = candidate_occurrences
+                                    new_str = candidate_new_str
+                            except:
+                                logger.debug("warn - passing alignment exception")
+                                pass
+                    else:
+                        occurrences = candidate_occurrences
+
             except RuntimeError as e:
                 logger.debug(f"AST parsing failed with error: {e}")
                 # TODO: resolve these issues
 
-        if not occurrences and not occurrences_ast:  # TODO: keeping as occ_ast for now - remove it later
+        if not occurrences:
             strategy = "none"
 
         json_log = json.dumps({
