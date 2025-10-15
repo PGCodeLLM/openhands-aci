@@ -259,9 +259,12 @@ class OHEditor:
             # We found no occurrences, possibly because of extra white spaces at either the front or back of the string.
             # Remove the white spaces and try again.
             strategy = "strip"
-            old_str = old_str.strip()
-            new_str = new_str.strip()
+            old_str_stripped = old_str.strip()
+            new_str_stripped = new_str.strip()
             occurrences = find_all_occurrences(old_str, file_content)
+            if occurrences:
+                old_str = old_str_stripped
+                new_str = new_str_stripped
 
         if not occurrences:
             # We found no occurrences, possibly because of multiple spaces or tabs in between words.
