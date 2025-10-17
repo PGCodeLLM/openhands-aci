@@ -261,7 +261,7 @@ class OHEditor:
             strategy = "strip"
             old_str_stripped = old_str.strip()
             new_str_stripped = new_str.strip()
-            occurrences = find_all_occurrences(old_str, file_content)
+            occurrences = find_all_occurrences(old_str_stripped, file_content)
             if occurrences:
                 old_str = old_str_stripped
                 new_str = new_str_stripped
