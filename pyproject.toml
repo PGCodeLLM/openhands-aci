@@ -41,6 +41,8 @@ xlrd = "^2.0.1"
 speechrecognition = "^3.14.1"
 openpyxl = "^3.1.5"
 
+ast-grep-py = "0.39.5"
+
 # Optional dependencies for llama-index functionality
 llama-index = { version = "^0.12.29", optional = true }
 llama-index-core = { version = "^0.12.29", optional = true }

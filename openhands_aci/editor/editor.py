@@ -1,9 +1,12 @@
+import logging
+import json
 import os
 import re
 import shutil
 import tempfile
 from pathlib import Path
 from typing import Literal, get_args
+from ast_grep_py import SgRoot
 
 from binaryornot.check import is_binary
 
@@ -39,6 +42,9 @@ Command = Literal[
     'insert',
     'undo_edit',
 ]
+
+
+logger = logging.getLogger("openhands")  # other loggers level is not set with DEBUG parameter
 
 
 class OHEditor:
@@ -198,21 +204,7 @@ class OHEditor:
 
         # Find all occurrences using regex
         # Escape special regex characters in old_str to match it literally
-        pattern = re.escape(old_str)
-        occurrences = [
-            (
-                file_content.count('\n', 0, match.start()) + 1,  # line number
-                match.group(),  # matched text
-                match.start(),  # start position
-            )
-            for match in re.finditer(pattern, file_content)
-        ]
-
-        if not occurrences:
-            # We found no occurrences, possibly because of extra white spaces at either the front or back of the string.
-            # Remove the white spaces and try again.
-            old_str = old_str.strip()
-            new_str = new_str.strip()
+        def find_all_occurrences(old_str: str, file_content: str) -> list[tuple[int, str, int]]:
             pattern = re.escape(old_str)
             occurrences = [
                 (
@@ -222,10 +214,111 @@ class OHEditor:
                 )
                 for match in re.finditer(pattern, file_content)
             ]
-            if not occurrences:
-                raise ToolError(
-                    f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}.'
-                )
+
+            return occurrences
+        
+        def align_new_str(file_content, occurence, new_str):
+            def count_line_indent(line):
+                return len(line) - len(line.lstrip())
+            if occurence.range().end.line - occurence.range().start.line == 0:
+                return new_str
+            first_line = file_content.splitlines()[occurence.range().start.line]
+            first_line_indent = count_line_indent(first_line)
+
+            new_str_lines = new_str.splitlines()
+            other_lines_indent = count_line_indent(new_str_lines[1])
+            other_lines_shift = first_line_indent - other_lines_indent + (4 if new_str_lines[0][-1].rstrip() == ":" else 0)  # TODO: this can be a more accurate check
+
+            # shifting lines after the first line - shift value could be negative
+            if other_lines_shift >= 0:
+                aligned_new_str_lines = [new_str_lines[0]] + [(" " * other_lines_shift) + line for line in new_str_lines[1:]]
+            else:
+                # check not to remove non-whitespace chars
+                aligned_new_str_lines = [new_str_lines[0]] + [line[min(abs(other_lines_shift), count_line_indent(line)):] for line in new_str_lines[1:]]
+            return "\n".join(aligned_new_str_lines)
+
+        def replace_and_check_syntax(file_content, matched_text, new_str, idx, path):
+            new_file_content = (
+                file_content[:idx] + new_str + file_content[idx + len(matched_text) :]
+            )
+
+            syntax_error = None
+            if path.suffix == '.py':
+                try:
+                    compile(new_file_content, str(path), 'exec')
+                except SyntaxError as e:
+                    syntax_error = e
+            
+            return new_file_content, syntax_error
+
+        # Tracking the strategy for logging
+        strategy = "plain"
+        occurrences = find_all_occurrences(old_str, file_content)
+
+        if not occurrences:
+            # We found no occurrences, possibly because of extra white spaces at either the front or back of the string.
+            # Remove the white spaces and try again.
+            strategy = "strip"
+            old_str_stripped = old_str.strip()
+            new_str_stripped = new_str.strip()
+            occurrences = find_all_occurrences(old_str, file_content)
+            if occurrences:
+                old_str = old_str_stripped
+                new_str = new_str_stripped
+
+        if not occurrences:
+            # We found no occurrences, possibly because of multiple spaces or tabs in between words.
+            # Use AST-based search to find a match.
+            strategy = "ast"
+            try:
+                occurrences_ast = SgRoot(file_content, "python").root().find_all(pattern=old_str)
+                candidate_occurrences = [
+                    (
+                        node.range().start.line + 1,  # line number
+                        node.text(),  # matched text
+                        node.range().start.index,  # start position
+                    )
+                    for node in occurrences_ast
+                ]
+                if len(candidate_occurrences) == 1:
+                    replacement_line, matched_text, idx = candidate_occurrences[0]
+                    # check for syntax errors
+                    _, syntax_error = replace_and_check_syntax(file_content, matched_text, new_str, idx, path)
+                    if syntax_error:
+                        if path.suffix == '.py':
+                            try:
+                                # if any syntax error, try to align the new_str lines
+                                candidate_new_str = align_new_str(file_content, occurrences_ast[0], new_str)
+                                _, syntax_error = replace_and_check_syntax(file_content, matched_text, candidate_new_str, idx, path)
+                                if not syntax_error:
+                                    occurrences = candidate_occurrences
+                                    new_str = candidate_new_str
+                            except:
+                                logger.debug("warn - passing alignment exception")
+                                pass
+                    else:
+                        occurrences = candidate_occurrences
+
+            except RuntimeError as e:
+                logger.debug(f"AST parsing failed with error: {e}")
+                # TODO: resolve these issues
+
+        if not occurrences:
+            strategy = "none"
+
+        json_log = json.dumps({
+            "path": str(path),
+            "old_str": old_str,
+            "new_str": new_str,
+            "strategy": strategy,
+            "file_content": file_content,
+        })
+        logger.debug(f"===EDITOR-STR-REPLACE-LOG-START===\n{json_log}\n===EDITOR-STR-REPLACE-LOG-END===")
+
+        if not occurrences:
+            raise ToolError(
+                f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}.'
+            )
         if len(occurrences) > 1:
             line_numbers = sorted(set(line for line, _, _ in occurrences))
             raise ToolError(
@@ -236,9 +329,15 @@ class OHEditor:
         replacement_line, matched_text, idx = occurrences[0]
 
         # Create new content by replacing just the matched text
-        new_file_content = (
-            file_content[:idx] + new_str + file_content[idx + len(matched_text) :]
-        )
+        new_file_content, syntax_error = replace_and_check_syntax(file_content, matched_text, new_str, idx, path)
+        syn_status_log_format = "===EDITOR-STR-REPLACE-SYNTAX-STATUS-START===\n{}\n===EDITOR-STR-REPLACE-SYNTAX-STATUS-END==="
+        if not syntax_error:
+            logger.debug(syn_status_log_format.format("valid"))
+        else:
+            logger.debug(syn_status_log_format.format("invalid"))
+            raise ToolError(
+                f'No replacement was performed. Replacement would introduce a syntax error in {path}: {syntax_error.msg} at line {syntax_error.lineno}, column {syntax_error.offset}. Please review your replacement and try again.'
+            ) from None
 
         # Write the new content to the file
         self.write_file(path, new_file_content)
