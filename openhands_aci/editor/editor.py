@@ -317,12 +317,26 @@ class OHEditor:
                 match_candidate = "\n".join(source_lines[dym_range.start: dym_range.end])
                 low_ratio = True
                 if ratios[0] > 0.9 and (ratios[1] is None or ratios[1] > 0.9) and (ratios[2] is None or ratios[2] > 0.9):
+                    candidate_occurrences = [(dym_range.start + 1, match_candidate, file_content.find(match_candidate))]
                     _, syntax_error = replace_and_check_syntax(file_content, match_candidate, new_str, file_content.find(match_candidate), path)
                     if not syntax_error:
-                        occurrences = [(dym_range.start + 1, match_candidate, file_content.find(match_candidate))]
+                        occurrences = candidate_occurrences
                         low_ratio = False
                     else:
-                        logger.debug(dym_log_format.format("high ratio - syntax error"))
+                        candidate_new_str = None
+                        try:
+                            candidate_new_str = align_new_str(file_content, candidate_occurrences[0], new_str)
+                        except:
+                            logger.debug(dym_log_format.format("warn - passing alignment exception"))
+                        if candidate_new_str:
+                            _, syntax_error = replace_and_check_syntax(file_content, match_candidate, candidate_new_str, file_content.find(match_candidate), path)
+                            if not syntax_error:
+                                new_str = candidate_new_str
+                                occurrences = candidate_occurrences
+                                low_ratio = False
+                            else:
+                                logger.debug(dym_log_format.format("high ratio - syntax error"))
+                        
                 if low_ratio:
                     logger.debug(dym_log_format.format("low ratio"))
                     raise ToolError(
