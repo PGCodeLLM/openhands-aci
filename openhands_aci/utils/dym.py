@@ -63,7 +63,7 @@ def compute_ratio(source_lines: List[str], search_lines: List[str], source_range
     return matcher.ratio()
 
 
-def did_you_mean(source_lines: List[str], search_lines: List[str], threshold: float = 0.8, edge_threshold: float = 0.2, lstrip: bool = True) -> tuple[Range, tuple[float | None, float | None, float | None]] | None:
+def did_you_mean(source_lines: List[str], search_lines: List[str], threshold: float = 0.8, edge_threshold: float = 0.2, equal_merge_lines: bool = False, lstrip: bool = True) -> tuple[Range, tuple[float | None, float | None, float | None]] | None:
     op_codes = get_op_codes(source_lines, search_lines, lstrip=lstrip)
 
     eq_blocks_idx = [idx for idx, op in enumerate(op_codes) if op.tag == 'equal']
@@ -90,6 +90,7 @@ def did_you_mean(source_lines: List[str], search_lines: List[str], threshold: fl
     landmark_range_ratio = compute_ratio(
         source_lines, search_lines,
         landmark_range_a, landmark_range_b,
+        merge_lines=equal_merge_lines,
         lstrip=lstrip
     )
     if landmark_range_ratio < threshold:
