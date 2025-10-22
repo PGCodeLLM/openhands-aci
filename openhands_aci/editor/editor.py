@@ -12,6 +12,7 @@ from binaryornot.check import is_binary
 
 from openhands_aci.linter import DefaultLinter
 from openhands_aci.utils.shell import run_shell_cmd
+from openhands_aci.utils.dym import did_you_mean
 
 from .config import SNIPPET_CONTEXT_WINDOW
 from .encoding import EncodingManager, with_encoding
@@ -184,6 +185,7 @@ class OHEditor:
         old_str: str,
         new_str: str | None,
         enable_linting: bool,
+        enable_dym: bool = False,
         encoding: str = 'utf-8',
     ) -> CLIResult:
         """
@@ -194,6 +196,7 @@ class OHEditor:
             old_str: String to replace
             new_str: Replacement string
             enable_linting: Whether to run linting on the changes
+            enable_dym: Whether to use "Did You Mean" functionality for fuzzy matching
             encoding: The encoding to use (auto-detected by decorator)
         """
         self.validate_file(path)
@@ -303,6 +306,45 @@ class OHEditor:
                 logger.debug(f"AST parsing failed with error: {e}")
                 # TODO: resolve these issues
 
+        if not occurrences and enable_dym:
+            # we try to find closest match using diff - DYM: Did You Mean this?
+            strategy = "dym"
+            source_lines = file_content.splitlines()
+            # stripping empty lines at the beginning and end to improve matching
+            search_lines = old_str.strip("\n").splitlines()
+            result = did_you_mean(source_lines, search_lines, threshold=0.5, edge_threshold=0.5)
+            if result:
+                dym_log_format = "===EDITOR-STR-REPLACE-DYM-START===\n{}\n===EDITOR-STR-REPLACE-DYM-END==="
+                dym_range, ratios, _ = result
+                match_candidate = "\n".join(source_lines[dym_range.start: dym_range.end])
+                low_ratio = True
+                if ratios[0] > 0.9 and (ratios[1] is None or ratios[1] > 0.9) and (ratios[2] is None or ratios[2] > 0.9):
+                    candidate_occurrences = [(dym_range.start + 1, match_candidate, file_content.find(match_candidate))]
+                    _, syntax_error = replace_and_check_syntax(file_content, match_candidate, new_str, file_content.find(match_candidate), path)
+                    if not syntax_error:
+                        occurrences = candidate_occurrences
+                        low_ratio = False
+                    else:
+                        candidate_new_str = None
+                        try:
+                            candidate_new_str = align_new_str(file_content, candidate_occurrences[0], new_str)
+                        except:
+                            logger.debug(dym_log_format.format("warn - passing alignment exception"))
+                        if candidate_new_str:
+                            _, syntax_error = replace_and_check_syntax(file_content, match_candidate, candidate_new_str, file_content.find(match_candidate), path)
+                            if not syntax_error:
+                                new_str = candidate_new_str
+                                occurrences = candidate_occurrences
+                                low_ratio = False
+                            else:
+                                logger.debug(dym_log_format.format("high ratio - syntax error"))
+                        
+                if low_ratio:
+                    logger.debug(dym_log_format.format("low ratio"))
+                    raise ToolError(
+                        f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}. The closest match we found is the following snippet:\n```\n{match_candidate}\n```\nIf this is what you want to replace, call str_replace_editor again and provide the snippet verbatim.'
+                    )
+        
         if not occurrences:
             strategy = "none"
 
