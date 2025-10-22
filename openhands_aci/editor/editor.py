@@ -313,7 +313,7 @@ class OHEditor:
             result = did_you_mean(source_lines, search_lines, threshold=0.5, edge_threshold=0.5)
             if result:
                 dym_log_format = "===EDITOR-STR-REPLACE-DYM-START===\n{}\n===EDITOR-STR-REPLACE-DYM-END==="
-                dym_range, ratios = result
+                dym_range, ratios, _ = result
                 match_candidate = "\n".join(source_lines[dym_range.start: dym_range.end])
                 low_ratio = True
                 if ratios[0] > 0.9 and (ratios[1] is None or ratios[1] > 0.9) and (ratios[2] is None or ratios[2] > 0.9):

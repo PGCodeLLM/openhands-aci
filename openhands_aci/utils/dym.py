@@ -6,6 +6,9 @@ from collections import namedtuple
 Range = namedtuple('Range', ['start', 'end'])
 OpCode = namedtuple('OpCode', ['tag', 'a', 'b'])
 
+def len_range(r: Range) -> int:
+    return r.end - r.start
+
 
 def get_str_w_line_number(snippet: str | List[str], start_number=0, one_indexed=False) -> str:
     if isinstance(snippet, list):
@@ -79,6 +82,8 @@ def did_you_mean(source_lines: List[str], search_lines: List[str], threshold: fl
     landmark_range_ratio = None
     edge_ratio_begin = None
     edge_ratio_end = None
+    imp_begin = None
+    imp_end = None
     landmark_range_a = Range(
         start=op_codes[eq_blocks_idx[0]].a.start,
         end=op_codes[eq_blocks_idx[-1]].a.end,
@@ -107,6 +112,8 @@ def did_you_mean(source_lines: List[str], search_lines: List[str], threshold: fl
             merge_lines=True,
             lstrip=lstrip
         )
+        # length of edge block / length of equal block
+        imp_begin = (range_b.end - range_b.start) / ((range_b.end - range_b.start) + (landmark_range_b.end - landmark_range_b.start))
         if edge_ratio_begin < edge_threshold:
             return None
         # adjust the range start
@@ -121,12 +128,14 @@ def did_you_mean(source_lines: List[str], search_lines: List[str], threshold: fl
             merge_lines=True,
             lstrip=lstrip
         )
+        # length of edge block / length of equal block
+        imp_end = (range_b.end - range_b.start) / ((range_b.end - range_b.start) + (landmark_range_b.end - landmark_range_b.start))
         if edge_ratio_end < edge_threshold:
             return None
         # adjust the range end
         output_range = output_range._replace(end=range_a.end)
 
-    return output_range, (landmark_range_ratio, edge_ratio_begin, edge_ratio_end)
+    return output_range, (landmark_range_ratio, edge_ratio_begin, edge_ratio_end), (imp_begin, imp_end)
 
 
 if __name__ == "__main__":
