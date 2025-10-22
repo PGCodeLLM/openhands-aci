@@ -205,58 +205,9 @@ class OHEditor:
         # Read the entire file first to handle both single-line and multi-line replacements
         file_content = self.read_file(path)
 
-        # Find all occurrences using regex
-        # Escape special regex characters in old_str to match it literally
-        def find_all_occurrences(old_str: str, file_content: str) -> list[tuple[int, str, int]]:
-            pattern = re.escape(old_str)
-            occurrences = [
-                (
-                    file_content.count('\n', 0, match.start()) + 1,  # line number
-                    match.group(),  # matched text
-                    match.start(),  # start position
-                )
-                for match in re.finditer(pattern, file_content)
-            ]
-
-            return occurrences
-        
-        def align_new_str(file_content, occurence, new_str):
-            def count_line_indent(line):
-                return len(line) - len(line.lstrip())
-            if occurence.range().end.line - occurence.range().start.line == 0:
-                return new_str
-            first_line = file_content.splitlines()[occurence.range().start.line]
-            first_line_indent = count_line_indent(first_line)
-
-            new_str_lines = new_str.splitlines()
-            other_lines_indent = count_line_indent(new_str_lines[1])
-            other_lines_shift = first_line_indent - other_lines_indent + (4 if new_str_lines[0][-1].rstrip() == ":" else 0)  # TODO: this can be a more accurate check
-
-            # shifting lines after the first line - shift value could be negative
-            if other_lines_shift >= 0:
-                aligned_new_str_lines = [new_str_lines[0]] + [(" " * other_lines_shift) + line for line in new_str_lines[1:]]
-            else:
-                # check not to remove non-whitespace chars
-                aligned_new_str_lines = [new_str_lines[0]] + [line[min(abs(other_lines_shift), count_line_indent(line)):] for line in new_str_lines[1:]]
-            return "\n".join(aligned_new_str_lines)
-
-        def replace_and_check_syntax(file_content, matched_text, new_str, idx, path):
-            new_file_content = (
-                file_content[:idx] + new_str + file_content[idx + len(matched_text) :]
-            )
-
-            syntax_error = None
-            if path.suffix == '.py':
-                try:
-                    compile(new_file_content, str(path), 'exec')
-                except SyntaxError as e:
-                    syntax_error = e
-            
-            return new_file_content, syntax_error
-
         # Tracking the strategy for logging
         strategy = "plain"
-        occurrences = find_all_occurrences(old_str, file_content)
+        occurrences = self._find_all_occurrences(old_str, file_content)
 
         if not occurrences:
             # We found no occurrences, possibly because of extra white spaces at either the front or back of the string.
@@ -264,7 +215,7 @@ class OHEditor:
             strategy = "strip"
             old_str_stripped = old_str.strip()
             new_str_stripped = new_str.strip()
-            occurrences = find_all_occurrences(old_str_stripped, file_content)
+            occurrences = self._find_all_occurrences(old_str_stripped, file_content)
             if occurrences:
                 old_str = old_str_stripped
                 new_str = new_str_stripped
@@ -286,13 +237,13 @@ class OHEditor:
                 if len(candidate_occurrences) == 1:
                     replacement_line, matched_text, idx = candidate_occurrences[0]
                     # check for syntax errors
-                    _, syntax_error = replace_and_check_syntax(file_content, matched_text, new_str, idx, path)
+                    _, syntax_error = self._replace_and_check_syntax(file_content, matched_text, new_str, idx, path)
                     if syntax_error:
                         if path.suffix == '.py':
                             try:
                                 # if any syntax error, try to align the new_str lines
-                                candidate_new_str = align_new_str(file_content, occurrences_ast[0], new_str)
-                                _, syntax_error = replace_and_check_syntax(file_content, matched_text, candidate_new_str, idx, path)
+                                candidate_new_str = self._align_new_str(file_content, occurrences_ast[0], new_str)
+                                _, syntax_error = self._replace_and_check_syntax(file_content, matched_text, candidate_new_str, idx, path)
                                 if not syntax_error:
                                     occurrences = candidate_occurrences
                                     new_str = candidate_new_str
@@ -320,18 +271,18 @@ class OHEditor:
                 low_ratio = True
                 if ratios[0] > 0.9 and (ratios[1] is None or ratios[1] > 0.9) and (ratios[2] is None or ratios[2] > 0.9):
                     candidate_occurrences = [(dym_range.start + 1, match_candidate, file_content.find(match_candidate))]
-                    _, syntax_error = replace_and_check_syntax(file_content, match_candidate, new_str, file_content.find(match_candidate), path)
+                    _, syntax_error = self._replace_and_check_syntax(file_content, match_candidate, new_str, file_content.find(match_candidate), path)
                     if not syntax_error:
                         occurrences = candidate_occurrences
                         low_ratio = False
                     else:
                         candidate_new_str = None
                         try:
-                            candidate_new_str = align_new_str(file_content, candidate_occurrences[0], new_str)
+                            candidate_new_str = self._align_new_str(file_content, candidate_occurrences[0], new_str)
                         except:
                             logger.debug(dym_log_format.format("warn - passing alignment exception"))
                         if candidate_new_str:
-                            _, syntax_error = replace_and_check_syntax(file_content, match_candidate, candidate_new_str, file_content.find(match_candidate), path)
+                            _, syntax_error = self._replace_and_check_syntax(file_content, match_candidate, candidate_new_str, file_content.find(match_candidate), path)
                             if not syntax_error:
                                 new_str = candidate_new_str
                                 occurrences = candidate_occurrences
@@ -371,7 +322,7 @@ class OHEditor:
         replacement_line, matched_text, idx = occurrences[0]
 
         # Create new content by replacing just the matched text
-        new_file_content, syntax_error = replace_and_check_syntax(file_content, matched_text, new_str, idx, path)
+        new_file_content, syntax_error = self._replace_and_check_syntax(file_content, matched_text, new_str, idx, path)
         syn_status_log_format = "===EDITOR-STR-REPLACE-SYNTAX-STATUS-START===\n{}\n===EDITOR-STR-REPLACE-SYNTAX-STATUS-END==="
         if not syntax_error:
             logger.debug(syn_status_log_format.format("valid"))
@@ -907,3 +858,62 @@ class OHEditor:
                     f'- Line {result.line}, Column {result.column}: {result.message}'
                 )
             return '\n'.join(output) + '\n'
+
+    
+    def _find_all_occurrences(self, old_str: str, file_content: str) -> list[tuple[int, str, int]]:
+        """
+        Find all occurrences using regex
+        Escape special regex characters in old_str to match it literally
+        """
+        pattern = re.escape(old_str)
+        occurrences = [
+            (
+                file_content.count('\n', 0, match.start()) + 1,  # line number
+                match.group(),  # matched text
+                match.start(),  # start position
+            )
+            for match in re.finditer(pattern, file_content)
+        ]
+
+        return occurrences
+
+    def _align_new_str(self, file_content: str, occurrence: tuple[int, str, int], new_str: str) -> str:
+        """
+        Align the indentation of new_str to match the occurrence in file_content.
+        """
+        def count_line_indent(line):
+            return len(line) - len(line.lstrip())
+        if occurrence.range().end.line - occurrence.range().start.line == 0:
+            return new_str
+        first_line = file_content.splitlines()[occurrence.range().start.line]
+        first_line_indent = count_line_indent(first_line)
+
+        new_str_lines = new_str.splitlines()
+        other_lines_indent = count_line_indent(new_str_lines[1])
+        other_lines_shift = first_line_indent - other_lines_indent + (4 if new_str_lines[0][-1].rstrip() == ":" else 0)  # TODO: this can be a more accurate check
+
+        # shifting lines after the first line - shift value could be negative
+        if other_lines_shift >= 0:
+            aligned_new_str_lines = [new_str_lines[0]] + [(" " * other_lines_shift) + line for line in new_str_lines[1:]]
+        else:
+            # check not to remove non-whitespace chars
+            aligned_new_str_lines = [new_str_lines[0]] + [line[min(abs(other_lines_shift), count_line_indent(line)):] for line in new_str_lines[1:]]
+        return "\n".join(aligned_new_str_lines)
+
+    def _replace_and_check_syntax(self, file_content: str, matched_text: str, new_str: str, idx: int, path: Path) -> tuple[str, SyntaxError | None]:
+        """
+        Replace matched_text with new_str at index idx in file_content,
+        and check for syntax errors if the file is a Python file.
+        """
+        new_file_content = (
+            file_content[:idx] + new_str + file_content[idx + len(matched_text) :]
+        )
+
+        syntax_error = None
+        if path.suffix == '.py':
+            try:
+                compile(new_file_content, str(path), 'exec')
+            except SyntaxError as e:
+                syntax_error = e
+        
+        return new_file_content, syntax_error
