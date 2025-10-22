@@ -289,13 +289,13 @@ class OHEditor:
                                 low_ratio = False
                             else:
                                 logger.debug(dym_log_format.format("high ratio - syntax error"))
-                        
+
                 if low_ratio:
                     logger.debug(dym_log_format.format("low ratio"))
                     raise ToolError(
                         f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}. The closest match we found is the following snippet:\n```\n{match_candidate}\n```\nIf this is what you want to replace, call str_replace_editor again and provide the snippet verbatim.'
                     )
-        
+
         if not occurrences:
             strategy = "none"
 
@@ -369,13 +369,10 @@ class OHEditor:
         """
         View the contents of a file or a directory.
         """
-        
-        
-                
-        
+
         if view_range:
             logger.debug(f'the following view_range is passed with the view function--> type: {type(view_range)} | value: {view_range}')
-            
+
             if isinstance(view_range, str):
                 # Fixing the string to be a list
                 view_range = ast.literal_eval(view_range)
@@ -384,21 +381,18 @@ class OHEditor:
                     logger.debug('Despite the modification, the view_range is invalid')
                 else:
                     logger.debug('After the modification, the input is corrected the EditorToolParameterInvalidError exception will not happen')
-                    
-                
+
             elif isinstance(view_range, list):
                 logger.debug('The type of view_range is correctly provided as a list -- no modifications are needed')
-            
+
                 if len(view_range) != 2 or not all(isinstance(i, int) for i in view_range):
                     logger.debug('The view_range was a list but invalid')
                 else:
                     logger.debug('The view_range was list and it was valid')
-            
+
             else:
                 logger.debug(f'view_range provided was {type(view_range)}\nThe type is invalid and cannot be fixed using the above fix')
-                
-        
-        
+
         if path.is_dir():
             if view_range:
                 raise EditorToolParameterInvalidError(
@@ -859,7 +853,6 @@ class OHEditor:
                 )
             return '\n'.join(output) + '\n'
 
-    
     def _find_all_occurrences(self, old_str: str, file_content: str) -> list[tuple[int, str, int]]:
         """
         Find all occurrences using regex
@@ -906,7 +899,7 @@ class OHEditor:
         and check for syntax errors if the file is a Python file.
         """
         new_file_content = (
-            file_content[:idx] + new_str + file_content[idx + len(matched_text) :]
+            file_content[:idx] + new_str + file_content[idx + len(matched_text):]
         )
 
         syntax_error = None
@@ -915,5 +908,5 @@ class OHEditor:
                 compile(new_file_content, str(path), 'exec')
             except SyntaxError as e:
                 syntax_error = e
-        
+
         return new_file_content, syntax_error
