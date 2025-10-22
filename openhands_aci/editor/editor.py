@@ -6,8 +6,10 @@ import shutil
 import tempfile
 from pathlib import Path
 from typing import Literal, get_args
-from ast_grep_py import SgRoot
+import ast
+import logging
 
+from ast_grep_py import SgRoot
 from binaryornot.check import is_binary
 
 from openhands_aci.linter import DefaultLinter
@@ -30,11 +32,6 @@ from .prompts import (
     TEXT_FILE_CONTENT_TRUNCATED_NOTICE,
 )
 from .results import CLIResult, maybe_truncate
-
-import ast
-import logging
-logging.basicConfig(level=logging.DEBUG)
-logger = logging.getLogger(__name__)
 
 Command = Literal[
     'view',
