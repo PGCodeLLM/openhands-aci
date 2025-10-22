@@ -185,6 +185,7 @@ class OHEditor:
         old_str: str,
         new_str: str | None,
         enable_linting: bool,
+        enable_dym: bool = False,
         encoding: str = 'utf-8',
     ) -> CLIResult:
         """
@@ -195,6 +196,7 @@ class OHEditor:
             old_str: String to replace
             new_str: Replacement string
             enable_linting: Whether to run linting on the changes
+            enable_dym: Whether to use "Did You Mean" functionality for fuzzy matching
             encoding: The encoding to use (auto-detected by decorator)
         """
         self.validate_file(path)
@@ -304,7 +306,7 @@ class OHEditor:
                 logger.debug(f"AST parsing failed with error: {e}")
                 # TODO: resolve these issues
 
-        if not occurrences:
+        if not occurrences and enable_dym:
             # we try to find closest match using diff - DYM: Did You Mean this?
             strategy = "dym"
             source_lines = file_content.splitlines()
