@@ -961,7 +961,7 @@ class OHEditor:
                 
             occurrences.append((
                 file_content.count('\n', 0, start) + 1,  # line number
-                match.group(),  # matched text
+                file_content[start:end],  # matched text
                 start,  # start position
             ))
 
