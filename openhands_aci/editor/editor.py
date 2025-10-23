@@ -221,6 +221,19 @@ class OHEditor:
         verbatim_error_notes = ""
 
         if not occurrences:
+            strategy = "ignorance"
+            patterns = [
+                r"^[^\S\r\n]*$\n|\n$(?!\n)",  # blank lines (containing only whitespaces)
+            ]
+            if path.suffix == '.py':
+                patterns.extend([
+                    r"^[^\S\r\n]*#.*\n|[^\S\r\n]*#.*",  # comments (with leading whitespace) - entire line or at the end
+                    r'(?<=:)\s*"""[\s\S]*?"""',  # docstrings
+                    r"[^\S\r\n]+$",  # trailing whitespaces
+                ])
+            occurrences = self._find_occurrences_with_ignorance(file_content, old_str, patterns)
+
+        if not occurrences:
             # We found no occurrences, possibly because of multiple spaces or tabs in between words.
             # Use AST-based search to find a match.
             strategy = "ast"
@@ -910,3 +923,43 @@ class OHEditor:
                 syntax_error = e
 
         return new_file_content, syntax_error
+
+    def _find_occurrences_with_ignorance(self, file_content: str, old_str: str, ignorance_patterns: list[str]) -> list[tuple[int, str, int]]:
+        """
+        Find all occurrences of old_str in file_content while ignoring specified patterns.
+        """
+        # Create a combined regex pattern to ignore specified patterns
+        combined_pattern = "|".join(ignorance_patterns)
+
+        # create a list of all matches range [(a,b), (c,d), ...] in file_content
+        ignore_ranges = [
+            (match.start(), match.end())
+            for match in re.finditer(combined_pattern, file_content, re.MULTILINE)
+        ]
+
+        # remove all occurrences of combined_pattern in old_str and file_content
+        old_str = re.sub(combined_pattern, '', old_str, flags=re.MULTILINE)
+        file_content_ignored = re.sub(combined_pattern, '', file_content, flags=re.MULTILINE)
+
+        # find occurrences of old_str in file_content_ignored, and return the match ranges in the original non-ignored file_content
+        occurrences = []
+        for match in re.finditer(re.escape(old_str), file_content_ignored):
+            start = match.start()
+            end = match.end()
+            # map the start and end positions back to the original file_content
+            for ignore_start, ignore_end in ignore_ranges:
+                if ignore_start < start:
+                    start += ignore_end - ignore_start
+                    end += ignore_end - ignore_start
+                elif ignore_start >= start and ignore_start < end:
+                    end += ignore_end - ignore_start
+                else:
+                    break
+                
+            occurrences.append((
+                file_content.count('\n', 0, start) + 1,  # line number
+                match.group(),  # matched text
+                start,  # start position
+            ))
+
+        return occurrences
