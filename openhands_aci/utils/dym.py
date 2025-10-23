@@ -66,7 +66,24 @@ def compute_ratio(source_lines: List[str], search_lines: List[str], source_range
     return matcher.ratio()
 
 
-def did_you_mean(source_lines: List[str], search_lines: List[str], threshold: float = 0.8, edge_threshold: float = 0.2, equal_merge_lines: bool = False, lstrip: bool = True) -> tuple[Range, tuple[float | None, float | None, float | None]] | None:
+def compute_edge_ratio(edge_ratio_begin, edge_ratio_end, imp_begin, imp_end):
+    if edge_ratio_begin is not None:
+        adj_begin_ratio = edge_ratio_begin * (1 - imp_begin)
+    if edge_ratio_end is not None:
+        adj_end_ratio = edge_ratio_end * (1 - imp_end)
+    
+    # average adj_begin_ratio and adj_end_ratio - ignore the one that is None in averaging - if both are None, set to 1.0
+    edge_mean = 1.0
+    if edge_ratio_begin is not None and edge_ratio_end is not None:
+        edge_mean = (adj_begin_ratio + adj_end_ratio) / 2
+    elif edge_ratio_begin is not None:
+        edge_mean = adj_begin_ratio
+    elif edge_ratio_end is not None:
+        edge_mean = adj_end_ratio
+    return edge_mean
+
+
+def did_you_mean(source_lines: List[str], search_lines: List[str], threshold: float = 0.2, edge_threshold: float = 0.51, equal_merge_lines: bool = False, lstrip: bool = True) -> tuple[Range, tuple[float | None, float | None, float | None]] | None:
     op_codes = get_op_codes(source_lines, search_lines, lstrip=lstrip)
 
     eq_blocks_idx = [idx for idx, op in enumerate(op_codes) if op.tag == 'equal']
@@ -114,8 +131,6 @@ def did_you_mean(source_lines: List[str], search_lines: List[str], threshold: fl
         )
         # length of edge block / length of equal block
         imp_begin = (range_b.end - range_b.start) / ((range_b.end - range_b.start) + (landmark_range_b.end - landmark_range_b.start))
-        if edge_ratio_begin < edge_threshold:
-            return None
         # adjust the range start
         output_range = output_range._replace(start=range_a.start)
 
@@ -130,10 +145,13 @@ def did_you_mean(source_lines: List[str], search_lines: List[str], threshold: fl
         )
         # length of edge block / length of equal block
         imp_end = (range_b.end - range_b.start) / ((range_b.end - range_b.start) + (landmark_range_b.end - landmark_range_b.start))
-        if edge_ratio_end < edge_threshold:
-            return None
         # adjust the range end
         output_range = output_range._replace(end=range_a.end)
+    
+    # compute and check against edge threshold
+    edge_mean = compute_edge_ratio(edge_ratio_begin, edge_ratio_end, imp_begin, imp_end)
+    if edge_mean < edge_threshold:
+        return None
 
     return output_range, (landmark_range_ratio, edge_ratio_begin, edge_ratio_end), (imp_begin, imp_end)
 
