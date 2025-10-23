@@ -254,6 +254,7 @@ class OHEditor:
                 logger.debug(f"AST parsing failed with error: {e}")
                 # TODO: resolve these issues
 
+        dym_suggestion = None
         if not occurrences and enable_dym:
             # we try to find closest match using diff - DYM: Did You Mean this?
             strategy = "dym"
@@ -289,9 +290,7 @@ class OHEditor:
 
                 if low_ratio:
                     logger.debug(dym_log_format.format("low ratio"))
-                    raise ToolError(
-                        f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}. The closest match we found is the following snippet:\n```\n{match_candidate}\n```\nIf this is what you want to replace, call str_replace_editor again and provide the snippet verbatim.'
-                    )
+                    dym_suggestion = f"The closest match we found is the following snippet:\n```\n{match_candidate}\n```\nIf this is what you want to replace, call str_replace_editor again and provide the snippet verbatim."
 
         if not occurrences:
             strategy = "none"
@@ -306,9 +305,10 @@ class OHEditor:
         logger.debug(f"===EDITOR-STR-REPLACE-LOG-START===\n{json_log}\n===EDITOR-STR-REPLACE-LOG-END===")
 
         if not occurrences:
-            raise ToolError(
-                f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}.'
-            )
+            msg = f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}.'
+            if dym_suggestion is not None:
+                msg += " " + dym_suggestion
+            raise ToolError(msg)
         if len(occurrences) > 1:
             line_numbers = sorted(set(line for line, _, _ in occurrences))
             raise ToolError(
