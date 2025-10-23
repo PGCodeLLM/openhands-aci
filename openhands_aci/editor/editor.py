@@ -939,6 +939,9 @@ class OHEditor:
 
         # remove all occurrences of combined_pattern in old_str and file_content
         old_str = re.sub(combined_pattern, '', old_str, flags=re.MULTILINE)
+        if not len(old_str):  # if the old_str becomes empty after ignoring all the patterns
+            return []
+
         file_content_ignored = re.sub(combined_pattern, '', file_content, flags=re.MULTILINE)
 
         # find occurrences of old_str in file_content_ignored, and return the match ranges in the original non-ignored file_content
