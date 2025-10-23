@@ -5,7 +5,7 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Literal, get_args
+from typing import Literal, get_args, Callable
 import ast
 import logging
 
@@ -231,7 +231,9 @@ class OHEditor:
                     r'(?<=:)\s*"""[\s\S]*?"""',  # docstrings
                     r"[^\S\r\n]+$",  # trailing whitespaces
                 ])
-            occurrences = self._find_occurrences_with_ignorance(file_content, old_str, patterns)
+            transform_pattern = r'(def [^\(]+?\([^\)]*?\)[^:]*?:)\n[^\S\n\r]*"(?!").+"'
+            transformer = lambda s: re.sub(transform_pattern, r'\1', s, flags=re.MULTILINE)
+            occurrences = self._find_occurrences_with_ignorance(file_content, old_str, patterns, old_str_transform=transformer)
 
         if not occurrences:
             # We found no occurrences, possibly because of multiple spaces or tabs in between words.
@@ -924,7 +926,13 @@ class OHEditor:
 
         return new_file_content, syntax_error
 
-    def _find_occurrences_with_ignorance(self, file_content: str, old_str: str, ignorance_patterns: list[str]) -> list[tuple[int, str, int]] | None:
+    def _find_occurrences_with_ignorance(
+            self,
+            file_content: str,
+            old_str: str,
+            ignorance_patterns: list[str],
+            old_str_transform: Callable[[str], str] | None = None,
+        ) -> list[tuple[int, str, int]] | None:
         """
         Find all occurrences of old_str in file_content while ignoring specified patterns.
         """
@@ -939,6 +947,8 @@ class OHEditor:
 
         # remove all occurrences of combined_pattern in old_str and file_content
         old_str = re.sub(combined_pattern, '', old_str, flags=re.MULTILINE)
+        if old_str_transform:
+            old_str = old_str_transform(old_str)
         if not len(old_str):  # if the old_str becomes empty after ignoring all the patterns
             return None
 
