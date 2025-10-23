@@ -924,7 +924,7 @@ class OHEditor:
 
         return new_file_content, syntax_error
 
-    def _find_occurrences_with_ignorance(self, file_content: str, old_str: str, ignorance_patterns: list[str]) -> list[tuple[int, str, int]]:
+    def _find_occurrences_with_ignorance(self, file_content: str, old_str: str, ignorance_patterns: list[str]) -> list[tuple[int, str, int]] | None:
         """
         Find all occurrences of old_str in file_content while ignoring specified patterns.
         """
@@ -940,7 +940,7 @@ class OHEditor:
         # remove all occurrences of combined_pattern in old_str and file_content
         old_str = re.sub(combined_pattern, '', old_str, flags=re.MULTILINE)
         if not len(old_str):  # if the old_str becomes empty after ignoring all the patterns
-            return []
+            return None
 
         file_content_ignored = re.sub(combined_pattern, '', file_content, flags=re.MULTILINE)
 
