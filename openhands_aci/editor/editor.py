@@ -216,6 +216,9 @@ class OHEditor:
             if occurrences:
                 old_str = old_str_stripped
                 new_str = new_str_stripped
+        
+        # this is used by different strategies to append a note to the `did not appear verbatim` error message to guide the model
+        verbatim_error_notes = ""
 
         if not occurrences:
             # We found no occurrences, possibly because of multiple spaces or tabs in between words.
@@ -254,7 +257,6 @@ class OHEditor:
                 logger.debug(f"AST parsing failed with error: {e}")
                 # TODO: resolve these issues
 
-        dym_suggestion = None
         if not occurrences:
             # we try to find closest match using diff - DYM: Did You Mean this? - this should be the last strategy
             strategy = "dym"
@@ -291,7 +293,7 @@ class OHEditor:
 
                 if low_ratio:
                     logger.debug(dym_log_format.format("low ratio"))
-                    dym_suggestion = f"The closest match we found is the following snippet:\n```\n{match_candidate}\n```\nIf this is what you want to replace, call str_replace_editor again and provide the snippet verbatim."
+                    verbatim_error_notes += f" The closest match we found is the following snippet:\n```\n{match_candidate}\n```\nIf this is what you want to replace, call str_replace_editor again and provide the snippet verbatim."
 
         if not occurrences:
             strategy = "none"
@@ -307,8 +309,8 @@ class OHEditor:
 
         if not occurrences:
             msg = f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}.'
-            if dym_suggestion is not None:
-                msg += " " + dym_suggestion
+            if verbatim_error_notes:
+                msg += verbatim_error_notes
             raise ToolError(msg)
         if len(occurrences) > 1:
             line_numbers = sorted(set(line for line, _, _ in occurrences))
