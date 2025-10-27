@@ -182,7 +182,7 @@ class OHEditor:
         old_str: str,
         new_str: str | None,
         enable_linting: bool,
-        enable_dym: bool = False,
+        enable_dym_high_ratio: bool = False,
         encoding: str = 'utf-8',
     ) -> CLIResult:
         """
@@ -255,8 +255,8 @@ class OHEditor:
                 # TODO: resolve these issues
 
         dym_suggestion = None
-        if not occurrences and enable_dym:
-            # we try to find closest match using diff - DYM: Did You Mean this?
+        if not occurrences:
+            # we try to find closest match using diff - DYM: Did You Mean this? - this should be the last strategy
             strategy = "dym"
             source_lines = file_content.splitlines()
             # stripping empty lines at the beginning and end to improve matching
@@ -267,7 +267,8 @@ class OHEditor:
                 dym_range, ratios, _ = result
                 match_candidate = "\n".join(source_lines[dym_range.start: dym_range.end])
                 low_ratio = True
-                if ratios[0] > 0.9 and (ratios[1] is None or ratios[1] > 0.9) and (ratios[2] is None or ratios[2] > 0.9):
+                if enable_dym_high_ratio and ratios[0] > 0.9 and (ratios[1] is None or ratios[1] > 0.9) and (ratios[2] is None or ratios[2] > 0.9):
+                    # this is disabled by default - the effectiveness is not ensured yet and the thresholds are not optimized
                     candidate_occurrences = [(dym_range.start + 1, match_candidate, file_content.find(match_candidate))]
                     _, syntax_error = self._replace_and_check_syntax(file_content, match_candidate, new_str, file_content.find(match_candidate), path)
                     if not syntax_error:
