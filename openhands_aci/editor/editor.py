@@ -932,7 +932,7 @@ class OHEditor:
             old_str: str,
             ignorance_patterns: list[str],
             old_str_transform: Callable[[str], str] | None = None,
-        ) -> list[tuple[int, str, int]] | None:
+        ) -> list[tuple[int, str, int]]:
         """
         Find all occurrences of old_str in file_content while ignoring specified patterns.
         """
@@ -950,7 +950,7 @@ class OHEditor:
         if old_str_transform:
             old_str = old_str_transform(old_str)
         if not len(old_str):  # if the old_str becomes empty after ignoring all the patterns
-            return None
+            return []
 
         file_content_ignored = re.sub(combined_pattern, '', file_content, flags=re.MULTILINE)
 
