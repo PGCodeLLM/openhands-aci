@@ -182,7 +182,7 @@ class OHEditor:
         old_str: str,
         new_str: str | None,
         enable_linting: bool,
-        enable_dym: bool = False,
+        enable_dym_high_ratio: bool = False,
         encoding: str = 'utf-8',
     ) -> CLIResult:
         """
@@ -216,6 +216,9 @@ class OHEditor:
             if occurrences:
                 old_str = old_str_stripped
                 new_str = new_str_stripped
+        
+        # this is used by different strategies to append a note to the `did not appear verbatim` error message to guide the model
+        verbatim_error_notes = ""
 
         if not occurrences:
             # We found no occurrences, possibly because of multiple spaces or tabs in between words.
@@ -254,19 +257,20 @@ class OHEditor:
                 logger.debug(f"AST parsing failed with error: {e}")
                 # TODO: resolve these issues
 
-        if not occurrences and enable_dym:
-            # we try to find closest match using diff - DYM: Did You Mean this?
+        if not occurrences:
+            # we try to find closest match using diff - DYM: Did You Mean this? - this should be the last strategy
             strategy = "dym"
             source_lines = file_content.splitlines()
             # stripping empty lines at the beginning and end to improve matching
             search_lines = old_str.strip("\n").splitlines()
-            result = did_you_mean(source_lines, search_lines, threshold=0.5, edge_threshold=0.5)
+            result = did_you_mean(source_lines, search_lines)
             if result:
                 dym_log_format = "===EDITOR-STR-REPLACE-DYM-START===\n{}\n===EDITOR-STR-REPLACE-DYM-END==="
                 dym_range, ratios, _ = result
                 match_candidate = "\n".join(source_lines[dym_range.start: dym_range.end])
                 low_ratio = True
-                if ratios[0] > 0.9 and (ratios[1] is None or ratios[1] > 0.9) and (ratios[2] is None or ratios[2] > 0.9):
+                if enable_dym_high_ratio and ratios[0] > 0.9 and (ratios[1] is None or ratios[1] > 0.9) and (ratios[2] is None or ratios[2] > 0.9):
+                    # this is disabled by default - the effectiveness is not ensured yet and the thresholds are not optimized
                     candidate_occurrences = [(dym_range.start + 1, match_candidate, file_content.find(match_candidate))]
                     _, syntax_error = self._replace_and_check_syntax(file_content, match_candidate, new_str, file_content.find(match_candidate), path)
                     if not syntax_error:
@@ -289,9 +293,7 @@ class OHEditor:
 
                 if low_ratio:
                     logger.debug(dym_log_format.format("low ratio"))
-                    raise ToolError(
-                        f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}. The closest match we found is the following snippet:\n```\n{match_candidate}\n```\nIf this is what you want to replace, call str_replace_editor again and provide the snippet verbatim.'
-                    )
+                    verbatim_error_notes += f" The closest match we found is the following snippet:\n```\n{match_candidate}\n```\nIf this is what you want to replace, call str_replace_editor again and provide the snippet verbatim."
 
         if not occurrences:
             strategy = "none"
@@ -306,9 +308,10 @@ class OHEditor:
         logger.debug(f"===EDITOR-STR-REPLACE-LOG-START===\n{json_log}\n===EDITOR-STR-REPLACE-LOG-END===")
 
         if not occurrences:
-            raise ToolError(
-                f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}.'
-            )
+            msg = f'No replacement was performed, old_str `{old_str}` did not appear verbatim in {path}.'
+            if verbatim_error_notes:
+                msg += verbatim_error_notes
+            raise ToolError(msg)
         if len(occurrences) > 1:
             line_numbers = sorted(set(line for line, _, _ in occurrences))
             raise ToolError(
