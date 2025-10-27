@@ -210,6 +210,9 @@ class OHEditor:
             # We found no occurrences, possibly because of extra white spaces at either the front or back of the string.
             # Remove the white spaces and try again.
             strategy = "strip"
+            old_str = old_str.strip("\n")
+            new_str = new_str.strip("\n")
+
             old_str_stripped = old_str.strip()
             new_str_stripped = new_str.strip()
             occurrences = self._find_all_occurrences(old_str_stripped, file_content)
@@ -271,6 +274,27 @@ class OHEditor:
             except RuntimeError as e:
                 logger.debug(f"AST parsing failed with error: {e}")
                 # TODO: resolve these issues
+        
+        if not occurrences:
+            strategy = "indent_shift"
+            # We found no occurrences, possibly because of indentation shifts.
+            # find minimum indent amount in old_str, ignoring empty lines
+            min_indent = min([len(line) - len(line.lstrip()) for line in old_str.splitlines() if line.strip() != ""])
+            for shift in range(max(-min_indent, -12), 13):
+                if shift == 0:
+                    continue
+                adjusted_old_str = self._shift_indent(old_str, shift)
+                candidate_occurrences = self._find_all_occurrences(adjusted_old_str, file_content)
+                if candidate_occurrences:
+                    adjusted_new_str = self._shift_indent(new_str, shift)
+                    _, syntax_error = self._replace_and_check_syntax(file_content, adjusted_old_str, adjusted_new_str, file_content.find(adjusted_old_str), path)
+                    if not syntax_error:
+                        old_str = adjusted_old_str
+                        new_str = adjusted_new_str
+                        occurrences = candidate_occurrences
+                        break
+                    else:
+                        logger.debug("indent shift - syntax error after replacement")
 
         if not occurrences:
             # we try to find closest match using diff - DYM: Did You Mean this? - this should be the last strategy
@@ -976,3 +1000,20 @@ class OHEditor:
             ))
 
         return occurrences
+    
+    def _shift_indent(self, code: str, shift_width: int) -> str:
+        """
+        Shift the indentation of the given code by shift_width spaces.
+        Positive shift_width increases indentation, negative decreases it.
+        """
+        shifted_lines = []
+        for line in code.splitlines():
+            if line.strip() == '':
+                # Keep empty lines unchanged
+                shifted_lines.append(line)
+                continue
+            current_indent = len(line) - len(line.lstrip())
+            new_indent = max(0, current_indent + shift_width)
+            shifted_line = ' ' * new_indent + line.lstrip()
+            shifted_lines.append(shifted_line)
+        return '\n'.join(shifted_lines)
