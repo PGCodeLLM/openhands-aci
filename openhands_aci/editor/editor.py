@@ -231,7 +231,7 @@ class OHEditor:
                     r'(?<=:)\s*"""[\s\S]*?"""',  # docstrings
                     r"[^\S\r\n]+$",  # trailing whitespaces
                 ])
-            transform_pattern = r'(def [^\(]+?\([^\)]*?\)[^:]*?:)\n[^\S\n\r]*"(?!").+"'
+            transform_pattern = r'(def [^\(]+?\([^\)]*?\)[^:]*?:)\n[^\S\n\r]*"(?!").+"'  # docstring enclosed single double quotations 
             transformer = lambda s: re.sub(transform_pattern, r'\1', s, flags=re.MULTILINE)
             occurrences = self._find_occurrences_with_ignorance(file_content, old_str, patterns, old_str_transform=transformer)
 
